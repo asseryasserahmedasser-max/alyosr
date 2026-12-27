@@ -1,0 +1,29 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alyosr - نسخة اختبار</title>
+<style>body{margin:0;font-family:system-ui;background:#f2e6d6;color:#2b2a24}header{background:#5c1a2b;color:#f6ead6;padding:14px;font-size:20px}main{max-width:600px;margin:auto;padding:12px}.box{background:#faf2e6;border-radius:14px;padding:12px;margin-bottom:12px}input,select,textarea,button{box-sizing:border-box;width:100%;padding:10px;margin:4px 0;border-radius:10px;border:1px solid #dfcdb5;font:inherit}button{background:#5c1a2b;color:#f6ead6;cursor:pointer}img{max-width:100%;border-radius:10px}[hidden]{display:none!important}</style></head><body>
+<header>Alyosr — نسخة اختبار</header><main>
+<p id="msg"></p>
+<div class="box" id="auth"><input id="name" placeholder="الاسم (للحساب الجديد)"><select id="role"><option value="buyer">مشتري</option><option value="seller">بائع</option></select><input id="email" type="email" placeholder="الإيميل"><input id="pass" type="password" placeholder="الباسورد"><button id="login">دخول</button><button id="signup">حساب جديد</button></div>
+<div class="box" id="me" hidden><b id="who"></b><button id="logout">خروج</button></div>
+<div class="box" id="add" hidden><input id="title" placeholder="اسم المنتج"><input id="cat" placeholder="القسم"><textarea id="desc" placeholder="الوصف (50 حرف على الأقل)"></textarea><input id="price" type="number" placeholder="السعر"><input id="qty" type="number" placeholder="الكمية"><input id="img" type="file" accept="image/*"><button id="save">أضف المنتج</button></div>
+<div id="list"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient('https://nzpiietilllefxusgppx.supabase.co','sb_publishable_cc8mrfSRyLlAHVtB_D0yJg_mmbkQ0Au');
+const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t;
+const strong=p=>p.length>=6&&/\d/.test(p)&&/[^\p{L}\p{N}]/u.test(p);
+$('signup').onclick=async()=>{if(!$('name').value.trim()||!strong($('pass').value))return say('اكتب الاسم، وباسورد 6 حروف على الأقل فيه رقم ورمز');
+const {data,error}=await sb.auth.signUp({email:$('email').value,password:$('pass').value,options:{data:{name:$('name').value.trim(),role:$('role').value}}});
+say(error?error.message:data.session?'تم إنشاء الحساب':'افتح إيميلك وأكّد الحساب، وبعدين ادخل من هنا');refresh()};
+$('login').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('pass').value});say(error?'بيانات الدخول غير صحيحة أو الإيميل لم يتأكد':'');refresh()};
+$('logout').onclick=async()=>{await sb.auth.signOut();refresh()};
+function shrink(file){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);ok(c.toDataURL('image/jpeg',.7))};i.onerror=no;i.src=URL.createObjectURL(file)})}
+$('save').onclick=async()=>{const {data:{user}}=await sb.auth.getUser(),f=$('img').files[0];if(!f)return say('يجب وضع صورة للمنتج');if($('desc').value.trim().length<50)return say('اكتب وصف أكتر للمنتج');
+const {error}=await sb.from('products').insert({seller_id:user.id,title:$('title').value.trim(),category:$('cat').value.trim(),description:$('desc').value.trim(),price:+$('price').value,qty:+$('qty').value,images:[await shrink(f)]});say(error?'ما اتحفظش: '+error.message:'اتحفظ المنتج');refresh()};
+async function refresh(){const {data:{session}}=await sb.auth.getSession(),u=session&&session.user;$('auth').hidden=!!u;$('me').hidden=!u;$('add').hidden=true;
+if(u){const {data:p}=await sb.from('profiles').select('name,role').eq('id',u.id).single();if(p){$('who').textContent=p.name+' — '+(p.role==='seller'?'بائع':'مشتري');$('add').hidden=p.role!=='seller'}}
+const {data,error}=await sb.from('products').select('title,category,price,qty,description,images').order('created_at',{ascending:false}).limit(30);
+$('list').replaceChildren(...(data||[]).map(p=>{const d=document.createElement('div');d.className='box';const im=new Image();if(p.images[0].startsWith('data:image/'))im.src=p.images[0];const h=document.createElement('b');h.textContent=p.title+' — '+p.price+' ج.م';const t=document.createElement('p');t.textContent=p.category+' · '+p.description;d.append(im,h,t);return d}));
+if(error)say('مشكلة في الاتصال: '+error.message)}
+refresh();
+</script></body></html>
